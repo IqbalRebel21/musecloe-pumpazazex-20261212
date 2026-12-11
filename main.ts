@@ -28,7 +28,7 @@ const WEAK_MIN_LAMPORTS = 10_000_000n; // 0.01 SOL guardrail round trip
 const FLOW_WINDOW_SLOTS = 20;
 const HOLD_LIMIT_SLOTS = 300;
 const PACE_TARGET_COINS = 22;
-const WINDOW_SLOTS = 54_000; // six hours at ~400ms per slot
+const WINDOW_SLOTS = 100_000; // six hours at the observed ~0.21s slot rate
 const BUY_SLIPPAGE_BPS = 500;
 const SELL_SLIPPAGE_BPS = 1_000;
 
