@@ -58,7 +58,6 @@ interface Held {
 const coins = new Map<string, Coin>();
 const held = new Map<string, Held>();
 const bought = new Set<string>();
-const recentCreates: { slot: number; mint: string }[] = [];
 let firstSlot: number | null = null;
 
 function priceOf(virtualQuote: bigint, virtualToken: bigint): number {
@@ -90,7 +89,6 @@ await runBot({
     const tradedMints: string[] = [];
     for (const event of batch.events) {
       if (event.event === 'CreateEvent') {
-        recentCreates.push({ slot: event.slot, mint: event.mint });
         coins.set(event.mint, {
           creator: event.creator,
           createdSlot: event.slot,
@@ -174,17 +172,7 @@ await runBot({
       }
     }
 
-    // Entries: coins that traded this slot can newly qualify, and so can
-    // coins that just reached the minimum age of 5 slots — their flow from
-    // the launch slots still counts even if this slot brought no trade.
-    // (Without a trade every other condition only decays, so those two sets
-    // cover every coin that can newly qualify.)
-    while (recentCreates.length > 0 && recentCreates[0].slot < now - 5) {
-      recentCreates.shift();
-    }
-    for (const created of recentCreates) {
-      if (created.slot === now - 5) tradedMints.push(created.mint);
-    }
+    // Entries: only coins that traded this slot can newly qualify.
     // Weak tier pace: expected coins by now if the 22-coin target is spread
     // evenly over the window. It stays off for the first 1,000 slots so the
     // strong tier gets first pick of the early coins, then fires only while
@@ -192,7 +180,7 @@ await runBot({
     const elapsed = now - (firstSlot ?? now);
     const paceExpected = PACE_TARGET_COINS * Math.min(1, elapsed / WINDOW_SLOTS);
     const weakWarmupSlots = 1_000;
-    const weakActive = elapsed >= weakWarmupSlots && bought.size < paceExpected;
+    const weakActive = false; // DIAGNOSTIC: weak tier off
     let committed = state.committedPositionCount();
     let freeCash = state.freeCashLamports();
     const txFee = state.txFeeLamports();
