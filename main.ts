@@ -50,6 +50,7 @@ interface Coin {
 
 interface Held {
   entrySlot: number;
+  entryPrice: number;
   peakRatio: number;
   dumpSignal: boolean;
 }
@@ -72,7 +73,11 @@ await runBot({
     // Fills: open/close our per-position bookkeeping.
     for (const fill of batch.fills) {
       if (fill.side === 'buy' && fill.status === 'filled') {
-        held.set(fill.mint, { entrySlot: fill.slot, peakRatio: 1, dumpSignal: false });
+        const entryPrice =
+          BigInt(fill.token_amount) > 0n
+            ? Number(BigInt(fill.quote_lamports)) / Number(BigInt(fill.token_amount))
+            : 0;
+        held.set(fill.mint, { entrySlot: fill.slot, entryPrice, peakRatio: 1, dumpSignal: false });
       } else if (fill.side === 'buy') {
         bought.delete(fill.mint); // rejected/failed: the coin may qualify again
       } else if (fill.status === 'filled') {
@@ -132,7 +137,11 @@ await runBot({
     for (const [mint, position] of state.positions) {
       let info = held.get(mint);
       if (!info) {
-        info = { entrySlot: now, peakRatio: 1, dumpSignal: false };
+        const entryPrice =
+          position.token_amount > 0n
+            ? Number(position.cost_lamports) / Number(position.token_amount)
+            : 0;
+        info = { entrySlot: now, entryPrice, peakRatio: 1, dumpSignal: false };
         held.set(mint, info);
       }
       const curve = state.curves.get(mint);
@@ -141,8 +150,10 @@ await runBot({
         continue;
       }
       const price = priceOf(curve.virtual_quote_reserves, curve.virtual_token_reserves);
-      const value = Number(position.token_amount) * price;
-      const ratio = position.cost_lamports > 0n ? value / Number(position.cost_lamports) : 1;
+      // Exit rules key off the price move since the fill, not value vs cost:
+      // fees are sunk, and keying off cost would delay every trigger by the
+      // fee percentage on both sides.
+      const ratio = info.entryPrice > 0 ? price / info.entryPrice : 1;
       if (ratio > info.peakRatio) info.peakRatio = ratio;
       const exit =
         info.dumpSignal ||
