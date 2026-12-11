@@ -58,6 +58,7 @@ interface Held {
 const coins = new Map<string, Coin>();
 const held = new Map<string, Held>();
 const bought = new Set<string>();
+const decisionPrice = new Map<string, number>();
 let firstSlot: number | null = null;
 
 function priceOf(virtualQuote: bigint, virtualToken: bigint): number {
@@ -74,11 +75,14 @@ await runBot({
     for (const fill of batch.fills) {
       if (fill.side === 'buy' && fill.status === 'filled') {
         const entryPrice =
-          BigInt(fill.token_amount) > 0n
+          decisionPrice.get(fill.mint) ??
+          (BigInt(fill.token_amount) > 0n
             ? Number(BigInt(fill.quote_lamports)) / Number(BigInt(fill.token_amount))
-            : 0;
+            : 0);
+        decisionPrice.delete(fill.mint);
         held.set(fill.mint, { entrySlot: fill.slot, entryPrice, peakRatio: 1, dumpSignal: false });
       } else if (fill.side === 'buy') {
+        decisionPrice.delete(fill.mint);
         bought.delete(fill.mint); // rejected/failed: the coin may qualify again
       } else if (fill.status === 'filled') {
         held.delete(fill.mint);
@@ -150,9 +154,9 @@ await runBot({
         continue;
       }
       const price = priceOf(curve.virtual_quote_reserves, curve.virtual_token_reserves);
-      // Exit rules key off the price move since the fill, not value vs cost:
-      // fees are sunk, and keying off cost would delay every trigger by the
-      // fee percentage on both sides.
+      // Exit rules key off the price move since the buy decision, not value
+      // vs cost: fees are sunk, and keying off cost would delay every
+      // trigger by the fee percentage on both sides.
       const ratio = info.entryPrice > 0 ? price / info.entryPrice : 1;
       if (ratio > info.peakRatio) info.peakRatio = ratio;
       const exit =
@@ -238,6 +242,7 @@ await runBot({
 
       orders.push({ side: 'buy', mint, quote_lamports: stake, max_slippage_bps: BUY_SLIPPAGE_BPS });
       bought.add(mint);
+      decisionPrice.set(mint, price);
       committed++;
       freeCash -= stake + txFee;
     }
