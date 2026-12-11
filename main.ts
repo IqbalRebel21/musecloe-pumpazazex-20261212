@@ -174,13 +174,15 @@ await runBot({
 
     // Entries: only coins that traded this slot can newly qualify.
     // Weak tier pace: expected coins by now if the 22-coin target is spread
-    // evenly over the window. It stays off for the first 1,000 slots so the
-    // strong tier gets first pick of the early coins, then fires only while
-    // the actual coin count trails that pace.
+    // evenly over the window. It stays off for the first 3,000 slots so the
+    // strong tier gets first pick of the early coins, and afterwards fires
+    // only while the coin count trails that pace by a clear margin (under
+    // 70% of it) — a small lag is normal variance, not a quiet window, and
+    // relaxed entries bought on a small lag just bleed fees.
     const elapsed = now - (firstSlot ?? now);
     const paceExpected = PACE_TARGET_COINS * Math.min(1, elapsed / WINDOW_SLOTS);
-    const weakWarmupSlots = 1_000;
-    const weakActive = false; // DIAGNOSTIC: weak tier off
+    const weakWarmupSlots = 3_000;
+    const weakActive = elapsed >= weakWarmupSlots && bought.size < paceExpected * 0.7;
     let committed = state.committedPositionCount();
     let freeCash = state.freeCashLamports();
     const txFee = state.txFeeLamports();
