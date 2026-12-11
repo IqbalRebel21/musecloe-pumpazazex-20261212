@@ -227,7 +227,7 @@ await runBot({
       const buyers = buyerGross.size;
       let maxBuyer = 0;
       for (const gross of buyerGross.values()) if (gross > maxBuyer) maxBuyer = gross;
-      if (grossBuy <= 0 || maxBuyer * 2 > grossBuy) continue; // one wallet dominating
+      if (grossBuy <= 0 || maxBuyer * 5 > grossBuy * 2) continue; // one wallet over 40% of flow
 
       const strong = age <= 45 && net >= 3 && buyers >= 6 && buyTrades >= 5;
       const weak = weakActive && net >= 1 && buyers >= 3 && buyTrades >= 3;
