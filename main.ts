@@ -30,7 +30,7 @@ const HOLD_LIMIT_SLOTS = 300;
 const PACE_TARGET_COINS = 22;
 const WINDOW_SLOTS = 100_000; // six hours at the observed ~0.21s slot rate
 const BUY_SLIPPAGE_BPS = 500;
-const SELL_SLIPPAGE_BPS = 1_000;
+const SELL_SLIPPAGE_BPS = 500;
 
 interface Trade {
   slot: number;
